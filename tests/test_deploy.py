@@ -279,7 +279,7 @@ class RuntimeVerificationTests(unittest.TestCase):
         instance = {"worker_id": 3, "name": "test-instance", "gpu_indexes": [2, 3, 4, 5], "port": 40000}
         backend, frontend = mock.Mock(), mock.Mock()
         backend.request.side_effect = [b"", engine]
-        frontend.request.return_value = {"choices": [{"message": {"content": answer}}]}
+        frontend.request.return_value = {"usage": {"prompt_tokens": 164}, "choices": [{"message": {"content": answer}}]}
         with mock.patch.object(d, "run", side_effect=[
             subprocess.CompletedProcess([], 0, "container-id\n", ""),
             subprocess.CompletedProcess([], 0, json.dumps([container]), "")]), \

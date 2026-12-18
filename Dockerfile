@@ -7,7 +7,7 @@ RUN g++ -O2 -Wall -Wextra -Werror -std=c++17 -shared -fPIC -pthread \
     adapter/row_store.cpp -o adapter/librow_store.so
 RUN test -f /sgl-workspace/sglang/python/sglang/kernels/ops/attention/flash_mla_sm120.py
 COPY runtime/flash_mla_sm120.py /sgl-workspace/sglang/python/sglang/kernels/ops/attention/flash_mla_sm120.py
-COPY launch.py /opt/dsv41/launch.py
+COPY launch.py checkpoint-1214.json /opt/dsv41/
 COPY licenses /opt/dsv41/licenses
 ENV PYTHONPATH=/opt/dsv41/adapter \
     PYTHONUNBUFFERED=1 \
@@ -22,9 +22,10 @@ ENV PYTHONPATH=/opt/dsv41/adapter \
     CHUNKED_PREFILL_SIZE=2048 \
     ENABLE_DSPARK=1 \
     GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB=32
-LABEL org.opencontainers.image.title="DeepSeek V4.1 Flash 1017 - GPUStack CN" \
+LABEL org.opencontainers.image.title="DeepSeek V4.1 Flash 1214 - GPUStack CN" \
     deployment.bundle.sha256="${BUNDLE_SHA256}" \
     deployment.recipe.revision="ce69105cb5812638e5fdba7ffecfb23945e11948" \
+    deployment.sm120.prefill="1b1353f97b76d032bc1f00fb6759afd646d32ffe" \
     deployment.validation="Static checks only; GPU acceptance required"
 HEALTHCHECK NONE
 ENTRYPOINT ["python3", "-u", "/opt/dsv41/launch.py"]

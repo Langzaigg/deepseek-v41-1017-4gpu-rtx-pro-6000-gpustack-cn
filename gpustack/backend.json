@@ -1,9 +1,9 @@
 {
-  "backend_name": "deepseek-v4.1-flash-1017-cn-custom",
+  "backend_name": "deepseek-v4.1-flash-1214-custom",
   "description": "managed-by:deepseek-v41-1017-gpustack-cn",
   "backend_source": "custom",
   "enabled": true,
-  "default_version": "1.0.0-custom",
+  "default_version": "1.2.0-custom",
   "health_check_path": "/health",
   "default_backend_param": [],
   "default_entrypoint": "python3 -u /opt/dsv41/launch.py",
@@ -22,8 +22,8 @@
     "TRANSFORMERS_OFFLINE": "1"
   },
   "version_configs": {
-    "1.0.0-custom": {
-      "image_name": "dsv41-1017-gpustack-cn:1.0.0",
+    "1.2.0-custom": {
+      "image_name": "dsv41-1214-sm120:1.2.0",
       "custom_framework": "cuda"
     }
   }

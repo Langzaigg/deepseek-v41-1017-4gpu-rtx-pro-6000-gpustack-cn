@@ -19,7 +19,7 @@ import make_bundle as bundle
 
 
 def options(**overrides):
-    args = argparse.Namespace(model_dir=Path("/model-data"), gpus="0,1,2,3", name="dsv41-1017-docker",
+    args = argparse.Namespace(model_dir=Path("/model-data"), gpus="0,1,2,3", name="dsv41-1214-docker",
                               served_model_name=core.MODEL, image=core.IMAGE, profile=None, bind="127.0.0.1",
                               port=30000, timeout=1, download=False, revision="master", base_image="test-base",
                               rebuild=False, recreate=False, plan=False, verify_only=False)
@@ -135,8 +135,8 @@ class StandaloneFlowTests(unittest.TestCase):
 
     def test_recreate_only_removes_owned_named_container(self):
         calls, _, _, _ = self.invoke(existing=True, recreate=True)
-        self.assertEqual(calls[0].args[0], ["docker", "stop", "--time", "60", "dsv41-1017-docker"])
-        self.assertEqual(calls[1].args[0], ["docker", "rm", "dsv41-1017-docker"])
+        self.assertEqual(calls[0].args[0], ["docker", "stop", "--time", "60", "dsv41-1214-docker"])
+        self.assertEqual(calls[1].args[0], ["docker", "rm", "dsv41-1214-docker"])
         self.assertNotIn("--force", calls[1].args[0])
 
     def test_plan_and_verify_do_not_build_or_run_containers(self):

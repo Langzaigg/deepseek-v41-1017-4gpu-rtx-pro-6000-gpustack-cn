@@ -1,6 +1,7 @@
 *
 !Dockerfile
 !launch.py
+!checkpoint-1214.json
 !adapter/
 !adapter/**
 !runtime/

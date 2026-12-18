@@ -1,14 +1,16 @@
-# DeepSeek V4.1 Flash 1017 · 4 × RTX PRO 6000 · GPUStack 国内部署
+# DeepSeek V4.1 Flash 1214 · 4 × RTX PRO 6000 · GPUStack 国内部署
+
+**从 1017 升级请先读 [离线升级与回滚](UPGRADE-1214.md)**。下载 [1.2.0 离线增量包](https://github.com/Langzaigg/deepseek-v41-1017-4gpu-rtx-pro-6000-gpustack-cn/raw/main/packages/dsv41-1214-offline-1.2.0.zip)。在旧镜像所在 Worker 上运行 `python3 scripts/offline_upgrade.py` 即可生成新镜像，旧服务可保持运行至切换。已包含 SM120 两路预填充索引修复。包内不含 510.3 GB 模型和基础镜像层。
 
 仓库名：`deepseek-v41-1017-4gpu-rtx-pro-6000-gpustack-cn`
 
-GitHub description：面向 4 张 RTX PRO 6000 Blackwell 96GB 的 DeepSeek V4.1 Flash 1017 部署工具，支持 GPUStack 与独立 Docker 部署，提供部署包及教程，适配 ModelScope、国内镜像和 Clash，包含 RAM Engram、DSPARK 与 512K 上下文配置。
+项目说明：面向 4 张 RTX PRO 6000 Blackwell 96GB 的 DeepSeek V4.1 Flash 1214 部署工具，支持 GPUStack 与独立 Docker 部署，提供部署包及教程，适配 ModelScope、国内镜像和 Clash，包含 RAM Engram、DSPARK 与 512K 上下文配置。
 
-使用 **4 张 RTX PRO 6000 Blackwell 96GB + RAM Engram + DSPARK** 部署官方 `deepseek-ai/DeepSeek-V4.1-Flash-1017`。支持 GPUStack 管理或独立 Docker 运行，权重统一从 **ModelScope** 下载，推理镜像从 **DaoCloud** 拉取基础层，也可使用已配置的 Clash Docker 代理。
+使用 **4 张 RTX PRO 6000 Blackwell 96GB + RAM Engram + DSPARK** 部署官方 `deepseek-ai/DeepSeek-V4.1-Flash-1214`。支持 GPUStack 管理或独立 Docker 运行，权重统一从 **ModelScope** 下载，推理镜像从 **DaoCloud** 拉取基础层，也可使用已配置的 Clash Docker 代理。
 
 部署入口：[GPUStack 一键部署](#一键部署)、[GPUStack 半手动部署](#半手动部署)、[独立 Docker 部署及部署包](#docker-standalone)。各路径共用 `profiles/ram-4gpu.json`，默认配置为 **524288 tokens 上下文、并发 8、DSPARK block 5**。上下文是单请求的输入与输出总长度；`MAX_TOTAL_TOKENS=4200000` 是服务端共享 token 池上限，不是单请求上下文，也不保证八路请求都能跑满 512K。
 
-**验证范围：**工具的配置生成、API 调用流程、重复执行、GPU 占用检查、参数核验已做离线测试。本仓库未在目标四卡服务器上完成端到端或性能测试；默认值是待现场验收的性能配置，不宣称“吞吐量最大”或“512K 长请求已实测”。工具只有通过实际容器检查、健康检查及短问答后才报告成功。
+**验证范围：**工具的配置生成、API 调用流程、重复执行、GPU 占用检查、参数核验已做离线测试。本仓库未在目标四卡服务器上完成端到端或性能测试；默认值是待现场验收的性能配置，不宣称“吞吐量最大”或“512K 长请求已实测”。工具只有通过实际容器检查、健康检查、短问答和超过 64 tokens 的输入测试后才报告成功。
 
 ## 最低要求与推荐配置
 
@@ -38,7 +40,7 @@ bash deploy.sh
 
 按提示填写 GPUStack **服务根地址**、API Key 和**本机**四张空闲卡编号。例如 `0,1,2,3` 仅为示例，请以本机 `nvidia-smi` 为准。API Key 隐藏输入且不保存。
 
-工具自动完成：校验上游文件 → 匹配 Worker/GPU UUID → 校验四卡空闲 → 构建镜像 → 创建独立自定义后端 → 创建 ModelScope 模型和 API 路由 → 等待下载及初始化 → 核对真实容器环境变量和 `/server_info` → 执行短问答。
+工具自动完成：校验上游文件 → 匹配 Worker/GPU UUID → 校验四卡空闲 → 构建镜像 → 创建独立自定义后端 → 创建 ModelScope 模型和 API 路由 → 等待下载及初始化 → 核对真实容器环境变量和 `/server_info` → 执行短问答及超过 64 tokens 的输入测试。
 
 也可以预设参数，Key 仍使用隐藏输入：
 
@@ -56,7 +58,7 @@ bash deploy.sh --url http://10.0.0.10:80 --worker YOUR_WORKER --gpus 0,1,2,3 --p
 bash deploy.sh --url http://10.0.0.10:80 --worker YOUR_WORKER --gpus 0,1,2,3 --redeploy
 ```
 
-默认模型名 `deepseek-v4.1-flash-1017-cn`，后端名 `deepseek-v4.1-flash-1017-cn-custom`，镜像 `dsv41-1017-gpustack-cn:1.0.0`。可用 `--name` 和 `--image` 修改。
+默认模型名 `deepseek-v4.1-flash-1214`，后端名 `deepseek-v4.1-flash-1214-custom`，镜像 `dsv41-1214-sm120:1.2.0`。可用 `--name` 和 `--image` 修改。
 
 重复运行会继续等待或验收配置相同的实例；配置改变时，先将**本工具管理的模型**缩容为 0，等旧实例退出再启动新实例。不会接管同名的其他部署、停止其他业务、重启 Docker 或清理缓存。构建源码发生变化时，使用 `--rebuild` 重建镜像。下载/初始化默认等待 6 小时，可通过 `--timeout 43200` 延长；失败后保留模型和已下载缓存供检查。
 
@@ -64,7 +66,7 @@ bash deploy.sh --url http://10.0.0.10:80 --worker YOUR_WORKER --gpus 0,1,2,3 --r
 
 - `backend.yaml` / `backend.json`：实际后端配置。
 - `model.json` / `model.env`：实际模型参数和环境变量。
-- `acceptance.json`：仅在当前验收成功后写入，记录容器、有效参数、短问答和时间。
+- `acceptance.json`：仅在当前验收成功后写入，记录容器、有效参数、短问答及超过 64 tokens 的输入测试和时间。
 
 ## 半手动部署
 
@@ -76,7 +78,7 @@ bash deploy.sh --url http://10.0.0.10:80 --worker YOUR_WORKER --gpus 0,1,2,3 --r
 
 ```bash
 python3 scripts/deploy.py build
-docker image inspect dsv41-1017-gpustack-cn:1.0.0 --format '{{.Id}}'
+docker image inspect dsv41-1214-sm120:1.2.0 --format '{{.Id}}'
 ```
 
 基础镜像固定为下列 digest，构建的 `RUN` 阶段不访问网络；拉取及导出镜像层仍需要网络：
@@ -106,13 +108,13 @@ Environment="NO_PROXY=localhost,127.0.0.1,::1,10.0.0.10,YOUR_WORKER_IP"
 
 ### 2. 创建独立自定义后端
 
-在 GPUStack 的“推理后端 / Inference Backends”管理页面创建自定义后端，导入或粘贴仓库中的 **[`gpustack/backend.yaml`](gpustack/backend.yaml)**。默认字段为：
+在 GPUStack 的“推理后端 / Inference Backends”管理页面创建自定义后端，导入或粘贴仓库中的 **[`gpustack/backend.yaml`](gpustack/backend.yaml)**。默认字段如下。
 
 | 字段 | 值 |
 | --- | --- |
-| 后端名称 | `deepseek-v4.1-flash-1017-cn-custom` |
-| 版本 | `1.0.0-custom` |
-| 镜像 | `dsv41-1017-gpustack-cn:1.0.0` |
+| 后端名称 | `deepseek-v4.1-flash-1214-custom` |
+| 版本 | `1.2.0-custom` |
+| 镜像 | `dsv41-1214-sm120:1.2.0` |
 | 健康检查 | `/health` |
 | Entrypoint | `python3 -u /opt/dsv41/launch.py` |
 | 额外后端参数 | 留空 |
@@ -130,8 +132,8 @@ Environment="NO_PROXY=localhost,127.0.0.1,::1,10.0.0.10,YOUR_WORKER_IP"
 ```bash
 python3 scripts/deploy.py render \
   --worker YOUR_WORKER --cluster-id 1 --gpus 0,1,2,3 \
-  --name deepseek-v4.1-flash-1017-cn \
-  --image dsv41-1017-gpustack-cn:1.0.0
+  --name deepseek-v4.1-flash-1214 \
+  --image dsv41-1214-sm120:1.2.0
 ```
 
 `render` 中填写 **GPUStack 页面上的 Worker 名称、集群 ID 和 GPU 编号**，输出位于 `generated/`。它只生成文件，不访问服务器。`generated/backend.yaml` 可在后端页面导入；`generated/model.json` 是 API 请求体示例，不是模型页面的 YAML 导入格式。
@@ -143,10 +145,10 @@ python3 scripts/deploy.py render \
 | 字段 | 值 |
 | --- | --- |
 | 模型来源 | ModelScope |
-| 仓库 ID | `deepseek-ai/DeepSeek-V4.1-Flash-1017` |
+| 仓库 ID | `deepseek-ai/DeepSeek-V4.1-Flash-1214` |
 | 文件筛选 | 留空，下载完整官方 checkpoint |
-| 模型/服务名称 | `deepseek-v4.1-flash-1017-cn` |
-| 推理后端 / 版本 | 上一步的自定义后端 / `1.0.0-custom` |
+| 模型/服务名称 | `deepseek-v4.1-flash-1214` |
+| 推理后端 / 版本 | 上一步的自定义后端 / `1.2.0-custom` |
 | 副本 | `1` |
 | GPU 选择 | 手动指定同一 Worker 的四张空闲卡 |
 | 跨 Worker 分布式 | 关闭 |
@@ -180,7 +182,7 @@ RAM 模式会将完整 Engram 表映射并锁在主机内存；`DSV41_CACHE_GIB`
 
 ### 4. 验收实际运行状态
 
-半手动部署也可用只读验收命令；它不会修改 GPUStack 模型，API Key 仍隐藏输入：
+使用 ModelScope 来源的半手动部署也可用只读验收命令。本地路径部署请按 [离线验收步骤](UPGRADE-1214.md) 使用 `scripts/check_api.py`。以下命令它不会修改 GPUStack 模型，API Key 仍隐藏输入：
 
 ```bash
 python3 scripts/deploy.py verify \
@@ -189,70 +191,70 @@ python3 scripts/deploy.py verify \
 
 这里 `--gpus` 和一键模式一样填写**本机 nvidia-smi 编号**，工具会通过 UUID 映射。若使用自定义名称/镜像/profile，传入相同的 `--name`、`--image`、`--profile`。
 
-工具检查四卡分配、容器中的完整环境变量、`/dev/shm`、镜像源码标识、`/health`，再通过 `/server_info` 核对上下文、TP/EP、并发、token 池及 DSPARK，最后通过 GPUStack `/v1/chat/completions` 请求 `19+23`。成功报告写入 `.state/<模型名>/acceptance.json`。
+工具检查四卡分配、容器中的完整环境变量、`/dev/shm`、镜像源码标识、`/health`，再通过 `/server_info` 核对上下文、TP/EP、并发、token 池及 DSPARK，最后通过 GPUStack `/v1/chat/completions` 验证短输入及超过 64 tokens 的输入均返回 `42`。成功报告写入 `.state/<模型名>/acceptance.json`。
 
 也可手动检查实际容器（`CONTAINER_ID` 替换为推理容器 ID）：
 
 ```bash
 docker ps --format 'table {{.ID}}\t{{.Image}}\t{{.Names}}'
 docker logs --tail 100 CONTAINER_ID
-docker inspect CONTAINER_ID --format '{{range .Config.Env}}{{println .}}{{end}}'
+docker inspect CONTAINER_ID --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E '^(OFFLOAD_MODE|CONTEXT_LENGTH|ENABLE_DSPARK|MAX_RUNNING_REQUESTS|MAX_TOTAL_TOKENS)='
 docker inspect CONTAINER_ID --format '{{.HostConfig.ShmSize}}'
 ```
 
 启动器打印的 JSON 应包含 `mode: ram`、四张 GPU，以及 `--context-length 524288`、`--max-running-requests 8`、`--max-total-tokens 4200000`、`--speculative-algorithm DSPARK`。默认 `/dev/shm` 应为 `34359738368` 字节。
 
-客户端使用 `http://GPUSTACK_HOST:PORT/v1` 和模型名 `deepseek-v4.1-flash-1017-cn`。短问答验收通过后，再按实际提示词测试 200K+ 输入、输出预留和目标并发；可用长度必须包含 chat template、工具定义和输出预算。生产并发/长文本性能须依据目标机器测量。
+客户端使用 `http://GPUSTACK_HOST:PORT/v1` 和模型名 `deepseek-v4.1-flash-1214`。短问答及超过 64 tokens 的输入测试验收通过后，再按实际提示词测试 200K+ 输入、输出预留和目标并发；可用长度必须包含 chat template、工具定义和输出预算。生产并发/长文本性能须依据目标机器测量。
 
 <a id="docker-standalone"></a>
 
 ## 独立 Docker 部署（不用 GPUStack）
 
-直接下载 [独立 Docker 部署包 1.1.0](packages/deepseek-v41-1017-4gpu-docker-cn-1.1.0.zip)，外层校验见 [SHA256SUMS](packages/SHA256SUMS.txt)。包内包含独立 README、下载器、启动/验收脚本、Dockerfile、四卡参数和适配代码；不包含权重、镜像层或下载依赖，首次使用需要联网。完整分步教程见 [standalone/README.md](standalone/README.md)。最低要求和推荐配置与上表一致，**无需 GPUStack 服务、Worker 或 API Key**。
+直接下载 [部署包 1.2.0](https://github.com/Langzaigg/deepseek-v41-1017-4gpu-rtx-pro-6000-gpustack-cn/raw/main/packages/dsv41-1214-offline-1.2.0.zip)，外层校验见 [SHA256SUMS](https://github.com/Langzaigg/deepseek-v41-1017-4gpu-rtx-pro-6000-gpustack-cn/blob/main/packages/SHA256SUMS.txt)。包内包含 GPUStack 与独立 Docker 教程、下载器、启动/验收脚本、Dockerfile、四卡参数和适配代码；不包含权重、镜像层或下载依赖，无旧镜像或缓存时需在联网机器准备好镜像与模型。完整分步教程见 [standalone/README.md](standalone/README.md)。最低要求和推荐配置与上表一致，**无需 GPUStack 服务、Worker 或 API Key**。
 
 解压后进入部署包目录；模型目录需事先有写入权限，路径示例可替换为自己的 NVMe 目录：
 
 ```bash
 # 从 ModelScope 下载完整模型，然后构建、启动和验收
 bash deploy-docker.sh \
-  --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 \
+  --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 \
   --gpus 0,1,2,3 --download
 
 # 已有完整权重时直接部署，省去 --download
 bash deploy-docker.sh \
-  --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 \
+  --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 \
   --gpus 0,1,2,3
 ```
 
 也可以分步执行：
 
 ```bash
-bash download-model.sh /srv/models/DeepSeek-V4.1-Flash-1017
+bash download-model.sh /srv/models/DeepSeek-V4.1-Flash-1214
 python3 scripts/deploy.py build
-bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 --gpus 0,1,2,3
+bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 --gpus 0,1,2,3
 ```
 
 下载器使用独立 `.venv-modelscope`、固定 `modelscope-hub==0.4.0`，pip 默认清华镜像（可由 `PIP_INDEX_URL` 覆盖），权重固定从 `https://modelscope.cn` 获取。`--revision` 可指定权重 commit/tag，默认 `master`。镜像构建复用前文 DaoCloud / Clash 配置，`--base-image` 用法相同。下载中断后可重跑下载命令；已有容器时不再用 `--download` 覆盖正在使用的权重。
 
-默认只映射 `127.0.0.1:30000`，OpenAI API 为 `http://127.0.0.1:30000/v1`，模型名 `deepseek-v4.1-flash-1017-cn`。此推理入口没有 API Key 鉴权；如用 `--bind 0.0.0.0` 开放接口，请使用可信内网或已有鉴权的反向代理。
+默认只映射 `127.0.0.1:30000`，OpenAI API 为 `http://127.0.0.1:30000/v1`，模型名 `deepseek-v4.1-flash-1214`。此推理入口没有 API Key 鉴权；如用 `--bind 0.0.0.0` 开放接口，请使用可信内网或已有鉴权的反向代理。
 
 ```bash
 curl --fail http://127.0.0.1:30000/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"deepseek-v4.1-flash-1017-cn","messages":[{"role":"user","content":"你好"}],"max_tokens":128,"chat_template_kwargs":{"thinking":false}}'
+  -d '{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"你好"}],"max_tokens":128,"chat_template_kwargs":{"thinking":false}}'
 
-docker logs -f --tail 100 dsv41-1017-docker
+docker logs -f --tail 100 dsv41-1214-docker
 
 # 修改 profile 后重建同名受管容器，保留权重和缓存
-bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 --gpus 0,1,2,3 --recreate
+bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 --gpus 0,1,2,3 --recreate
 
 # 只读验收已有容器
-bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 --gpus 0,1,2,3 --verify-only
+bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 --gpus 0,1,2,3 --verify-only
 ```
 
 独立模式同样使用 RAM 全量 Engram、DSPARK 和 512K profile。脚本把共享配置中的 `GPUSTACK_MODEL_RUNTIME_SHM_SIZE_GIB=32` 转换为 Docker `--shm-size 32g`，设置锁页权限，按 UUID 选择四卡，只读挂载模型并保留编译缓存。`--plan` 打印真实 `docker run` 命令；`--profile` 指定自定义参数；`--rebuild --recreate` 同时重建镜像和容器。只处理带本工具管理标识的同名容器。
 
-验收通过后生成 `.state/docker/<容器名>/acceptance.json`，包含实际参数、健康状态和短问答结果；这仍不等同于完成 200K+ 长输入或吞吐压测。
+验收通过后生成 `.state/docker/<容器名>/acceptance.json`，包含实际参数、健康状态、短问答和超过 64 tokens 的输入测试结果；这仍不等同于完成 200K+ 长输入或吞吐压测。
 
 ## 调整与维护
 

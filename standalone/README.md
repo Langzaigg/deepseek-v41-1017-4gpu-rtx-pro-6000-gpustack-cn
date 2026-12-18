@@ -1,8 +1,8 @@
-# DeepSeek V4.1 Flash 1017 · 四卡 RTX PRO 6000 · 独立 Docker 部署包
+# DeepSeek V4.1 Flash 1214 · 四卡 RTX PRO 6000 · 独立 Docker 部署包
 
 无需安装 GPUStack，直接在 Linux 服务器上启动兼容 OpenAI API 的推理容器。默认 GPU `0,1,2,3`，复用四卡 RAM Engram、DSPARK block 5、524288 tokens 上下文、并发 8 配置。
 
-本包包含 Dockerfile、锁定的 SM120/Engram 适配代码、ModelScope 下载脚本、启动及验收脚本和参数配置；**不包含模型权重、Docker 镜像层或 Python 下载依赖**，首次使用需联网。代码和启动流程已做离线测试，目标 GPU 上的加载、长上下文和吞吐仍需现场验收。
+本包包含 Dockerfile、锁定的 SM120/Engram 适配代码、ModelScope 下载脚本、启动及验收脚本和参数配置；**不包含模型权重、Docker 镜像层或 Python 下载依赖**，已有 1017 镜像时请先按 [升级说明](../UPGRADE-1214.md) 生成本地 1214 镜像。完全隔离环境还需预先导入完整 1214 模型。代码和启动流程已做离线测试，目标 GPU 上的加载、长上下文和吞吐仍需现场验收。
 
 ## 最低要求与推荐配置
 
@@ -22,7 +22,7 @@
 
 ```bash
 bash deploy-docker.sh \
-  --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 \
+  --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 \
   --gpus 0,1,2,3
 ```
 
@@ -30,25 +30,25 @@ bash deploy-docker.sh \
 
 ```bash
 bash deploy-docker.sh \
-  --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 \
+  --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 \
   --gpus 0,1,2,3 --download
 ```
 
 模型目录及仓库目录应为当前用户可写的专用路径，示例 `/srv/models/...` 可替换成已准备的 NVMe 路径。需要对本机 Docker socket 的访问权限。镜像默认经 DaoCloud 获取；不安装或重启 Docker、不终止其他业务、不修改系统 Python。
 
-默认容器名 `dsv41-1017-docker`，API 地址 `http://127.0.0.1:30000/v1`，服务模型名 `deepseek-v4.1-flash-1017-cn`。`--port` 可改宿主机端口，`--served-model-name` 可改 API 中的模型名。推理容器本身不设置 API Key，默认只映射宿主机回环地址；`--bind 0.0.0.0` 可开放到其他接口，仅应用于可信内网或已有鉴权的反向代理。
+默认容器名 `dsv41-1214-docker`，API 地址 `http://127.0.0.1:30000/v1`，服务模型名 `deepseek-v4.1-flash-1214`。`--port` 可改宿主机端口，`--served-model-name` 可改 API 中的模型名。推理容器本身不设置 API Key，默认只映射宿主机回环地址；`--bind 0.0.0.0` 可开放到其他接口，仅应用于可信内网或已有鉴权的反向代理。
 
 ## 分步部署
 
 ### 1. 从 ModelScope 下载完整权重
 
 ```bash
-bash download-model.sh /srv/models/DeepSeek-V4.1-Flash-1017
+bash download-model.sh /srv/models/DeepSeek-V4.1-Flash-1214
 ```
 
 下载器使用独立 `.venv-modelscope`，安装固定版本 `modelscope-hub==0.4.0`。pip 默认使用清华镜像；已有 `PIP_INDEX_URL` 时使用该地址。下载入口固定 `https://modelscope.cn`，不回退 Hugging Face。默认下载整个仓库，包含 tokenizer、索引、分片和 DSPARK 权重。
 
-中断后重跑相同命令，由 ModelScope 客户端复用下载结果。需要固定权重 revision 时，用 `bash download-model.sh /srv/models/DeepSeek-V4.1-Flash-1017 COMMIT_OR_TAG`，或给一键命令传 `--revision COMMIT_OR_TAG`。私有/受限仓库的登录应通过下载器的交互式 `ms-hub login` 完成，不把令牌写入仓库或命令行。
+中断后重跑相同命令，由 ModelScope 客户端复用下载结果。需要固定权重 revision 时，用 `bash download-model.sh /srv/models/DeepSeek-V4.1-Flash-1214 COMMIT_OR_TAG`，或给一键命令传 `--revision COMMIT_OR_TAG`。私有/受限仓库的登录应通过下载器的交互式 `ms-hub login` 完成，不把令牌写入仓库或命令行。
 
 也可复用已经下载完成的模型目录。该目录应直接包含 `config.json`、`tokenizer.json` 和 `model.safetensors.index.json`；脚本会检查索引中的分片存在且不越出挂载目录。已有容器时应直接复用权重，不再加 `--download` 覆盖正在使用的文件。
 
@@ -77,10 +77,10 @@ python3 scripts/deploy.py build \
 
 ```bash
 # 打印实际 docker run 命令，不下载、构建或启动容器
-bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 --gpus 0,1,2,3 --plan
+bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 --gpus 0,1,2,3 --plan
 
 # 启动；已存在且配置相同的容器会被复用
-bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 --gpus 0,1,2,3
+bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 --gpus 0,1,2,3
 ```
 
 启动参数包括：GPU UUID 精确选择、`--shm-size 32g`、`--ulimit memlock=-1:-1`、`--cap-add IPC_LOCK`。模型只读挂载为 `/model`；编译缓存放在 `.state/docker/<容器名>/cache/`。无需 `--privileged`，也无需手工追加 TP/EP 参数。默认关闭错误自动重启，初始化失败时保留日志。
@@ -104,31 +104,31 @@ bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 --gpus 0,
 
 ### 4. 验收与 API 调用
 
-启动脚本会先在临时容器内检查权重、主机内存、锁页条件和四张 SM120 GPU，再启动服务。只有容器参数、`/health`、`/server_info` 和短问答全部通过才写入 `.state/docker/<容器名>/acceptance.json`。默认等待两小时，可用 `--timeout 14400` 延长。
+启动脚本会先在临时容器内检查权重、主机内存、锁页条件和四张 SM120 GPU，再启动服务。只有容器参数、`/health`、`/server_info` 和短问答及超过 64 tokens 的输入测试全部通过才写入 `.state/docker/<容器名>/acceptance.json`。默认等待两小时，可用 `--timeout 14400` 延长。
 
 ```bash
 # 对已有容器只读验收
-bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 --gpus 0,1,2,3 --verify-only
+bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 --gpus 0,1,2,3 --verify-only
 
 curl --fail http://127.0.0.1:30000/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"deepseek-v4.1-flash-1017-cn","messages":[{"role":"user","content":"你好"}],"max_tokens":128,"chat_template_kwargs":{"thinking":false}}'
+  -d '{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"你好"}],"max_tokens":128,"chat_template_kwargs":{"thinking":false}}'
 ```
 
-验收只覆盖配置和短问答。200K+ 输入、512K 上下文边界及吞吐需用实际业务负载另行测试，输入长度还应计入 chat template、工具定义和输出预留。
+验收只覆盖配置和短问答及超过 64 tokens 的输入测试。200K+ 输入、512K 上下文边界及吞吐需用实际业务负载另行测试，输入长度还应计入 chat template、工具定义和输出预留。
 
 ## 日常操作
 
 ```bash
-docker logs -f --tail 100 dsv41-1017-docker
-docker stop dsv41-1017-docker
-docker start dsv41-1017-docker
+docker logs -f --tail 100 dsv41-1214-docker
+docker stop dsv41-1214-docker
+docker start dsv41-1214-docker
 
 # 修改 profile、目录、端口等参数后，重建本工具管理的容器
-bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 --gpus 0,1,2,3 --recreate
+bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 --gpus 0,1,2,3 --recreate
 
 # 镜像源码变化后同时重建镜像和容器
-bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1017 --gpus 0,1,2,3 --rebuild --recreate
+bash deploy-docker.sh --model-dir /srv/models/DeepSeek-V4.1-Flash-1214 --gpus 0,1,2,3 --rebuild --recreate
 ```
 
 `--recreate` 只停止并移除同名、带本工具管理标识的容器，保留模型和编译缓存。无关同名容器会被拒绝覆盖。服务容器失败后保留容器及日志；临时预检容器自动删除，其错误输出显示在终端。不执行全局 prune，不更改其他服务。

@@ -20,8 +20,11 @@
     },
     "runtime/flash_mla_sm120.py": {
       "upstream_path": "runtime/flash_mla_sm120.py",
-      "git_blob_sha1": "732435341684a8d2f709086d44ab837b6fbd1694",
-      "sha256": "fe7f78bead1f74efad00b5c1a5dfb36f71f55cffbb26518088e6f7ca99d971ae"
+      "git_blob_sha1": "2f989530523d9c9a3041106c1b7c5cd85822f427",
+      "sha256": "f4a34fe6341057633fb9b55a72fd403ff9a4784e049532361544b37c39e4708b",
+      "commit": "1b1353f97b76d032bc1f00fb6759afd646d32ffe",
+      "source": "https://github.com/sybil-solutions/deepseek-v4.1-flash-4x-rtx-pro-6000/pull/4",
+      "previous_sha256": "fe7f78bead1f74efad00b5c1a5dfb36f71f55cffbb26518088e6f7ca99d971ae"
     },
     "licenses/LICENSE.upstream-MIT": {
       "upstream_path": "LICENSE",

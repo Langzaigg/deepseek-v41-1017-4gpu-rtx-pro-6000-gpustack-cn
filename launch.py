@@ -7,7 +7,7 @@ import argparse
 import json
 import os
 from pathlib import Path
-import resource
+import hashlib
 import sys
 
 GIB = 2**30
@@ -20,30 +20,53 @@ def int_env(name, default, minimum, maximum):
     return value
 
 
-def check_checkpoint(root):
+def file_digest(path):
+    sha = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(8 * 1024 * 1024), b""):
+            sha.update(block)
+    return sha.hexdigest()
+
+
+def check_checkpoint(root, full_hash=False):
+    root = root.resolve()
     if not root.is_dir():
         raise ValueError(f"Model directory is not mounted: {root}")
-    config = json.loads((root / "config.json").read_text())
-    if config.get("model_type") != "deepseek_v41":
-        raise ValueError("Expected official DeepSeek-V4.1 checkpoint")
-    quant = config.get("quantization_config", {})
-    if quant.get("quant_method") != "fp8" or quant.get("expert_dtype") != "fp4":
-        raise ValueError("This image expects official mixed FP8/FP4 weights")
-    if not (root / "tokenizer.json").is_file():
-        raise ValueError("tokenizer.json is missing")
-    index = json.loads((root / "model.safetensors.index.json").read_text())["weight_map"]
-    for name in set(index.values()):
-        shard = (root / name).resolve()
-        if not shard.is_relative_to(root) or not shard.is_file() or shard.stat().st_size < 8:
-            raise ValueError(f"Missing/invalid weight shard: {name}")
-    table_files = {
-        index[f"layers.{layer}.engram.embed.{kind}"]
-        for layer in (1, 14) for kind in ("weight", "scale")
-    }
-    return sum((root / name).stat().st_size for name in table_files)
+    files = json.loads(Path(__file__).with_name("checkpoint-1214.json").read_bytes())
+    shards = {n for n in files if n.endswith(".safetensors")}
+    if len(shards) != 48 or {p.name for p in root.glob("*.safetensors")} != shards:
+        raise ValueError("Expected exactly the 48 official 1214 shards in a separate directory")
+    for name, expected in files.items():
+        path = (root / name).resolve()
+        if not path.is_relative_to(root) or not path.is_file() or path.stat().st_size != expected["size"]:
+            raise ValueError(f"Missing, external or wrong-sized 1214 file: {name}")
+        if name not in shards or full_hash:
+            if full_hash:
+                print("Checking", name, flush=True)
+            if file_digest(path) != expected["sha256"]:
+                raise ValueError(f"1214 SHA256 mismatch: {name}")
+    index = json.loads((root / "model.safetensors.index.json").read_bytes())["weight_map"]
+    if len(index) != 96085 or set(index.values()) != shards:
+        raise ValueError("Unexpected 1214 tensor index")
+    for layer, rows in ((1, 384006168), (14, 384016682)):
+        prefix = f"layers.{layer}.engram.embed."
+        name = index[prefix + "weight"]
+        if name != index[prefix + "scale"]:
+            raise ValueError("Engram weight and scale must share a shard")
+        with (root / name).open("rb") as stream:
+            length = int.from_bytes(stream.read(8), "little")
+            if not 0 < length <= 1024 * 1024:
+                raise ValueError(f"Invalid header: {name}")
+            header = json.loads(stream.read(length))
+        for key, width, dtype in (("weight", 256, "F8_E4M3"), ("scale", 8, "F8_E8M0")):
+            item = header[prefix + key]
+            if item["shape"] != [rows, width] or item["dtype"] != dtype:
+                raise ValueError(f"Invalid 1214 Engram tensor: {prefix + key}")
+    return sum(files[index[f"layers.{layer}.engram.embed.weight"]]["size"] for layer in (1, 14))
 
 
 def check_host_memory(table_bytes):
+    import resource
     needed = table_bytes + 24 * GIB
     mem = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
     available = int(mem["MemAvailable"].split()[0]) * 1024
@@ -101,9 +124,17 @@ def main():
     parser.add_argument("--model-path", required=True)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=30000)
-    parser.add_argument("--served-model-name", default="deepseek-v4.1-flash-1017")
+    parser.add_argument("--served-model-name", default="deepseek-v4.1-flash-1214")
     parser.add_argument("--preflight", action="store_true", help="Validate without loading model weights")
+    parser.add_argument("--verify-files", action="store_true", help="Check the local 1214 snapshot without CUDA")
+    parser.add_argument("--full-hash", action="store_true", help="With --verify-files, hash every shard")
     args = parser.parse_args()
+    if args.full_hash and not args.verify_files:
+        parser.error("--full-hash requires --verify-files")
+    if args.verify_files:
+        check_checkpoint(Path(args.model_path), args.full_hash)
+        print("1214 FILE CHECK PASSED:", "all 53 SHA256" if args.full_hash else "metadata and sizes only")
+        return
     if not 1 <= args.port <= 65535:
         parser.error("Port must be 1..65535")
     root = Path(args.model_path).resolve()
@@ -130,7 +161,7 @@ def main():
         HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONUNBUFFERED="1")
     old_path = environment.get("PYTHONPATH", "")
     environment["PYTHONPATH"] = "/opt/dsv41/adapter" + (":" + old_path if old_path else "")
-    print(json.dumps({"mode": mode, "gpus": devices, "command": command,
+    print(json.dumps({"checkpoint": "1214", "sm120_prefill": "1b1353f9", "mode": mode, "gpus": devices, "command": command,
         "engram_backing_gib": round(table_bytes/GIB, 2)}, ensure_ascii=False), flush=True)
     if args.preflight:
         print("PREFLIGHT PASSED: model files/memory/device checks only; inference is not yet validated.", flush=True)

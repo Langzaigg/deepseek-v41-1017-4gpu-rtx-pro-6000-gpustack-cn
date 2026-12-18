@@ -24,5 +24,5 @@ if ! "$venv_dir/bin/python" -c 'from importlib.metadata import version; assert v
 fi
 mkdir -p -- "$model_dir"
 exec "$venv_dir/bin/ms-hub" --endpoint https://modelscope.cn download \
-  deepseek-ai/DeepSeek-V4.1-Flash-1017 \
+  deepseek-ai/DeepSeek-V4.1-Flash-1214 \
   --local-dir "$model_dir" --revision "$revision"

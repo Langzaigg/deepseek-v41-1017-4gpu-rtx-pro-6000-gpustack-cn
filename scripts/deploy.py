@@ -21,9 +21,9 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 MANAGER = "deepseek-v41-1017-gpustack-cn"
 MARKER = f"managed-by:{MANAGER}"
-VERSION = "1.0.0-custom"
-MODEL = "deepseek-v4.1-flash-1017-cn"
-IMAGE = "dsv41-1017-gpustack-cn:1.0.0"
+VERSION = "1.2.0-custom"
+MODEL = "deepseek-v4.1-flash-1214"
+IMAGE = "dsv41-1214-sm120:1.2.0"
 ENTRYPOINT = "python3 -u /opt/dsv41/launch.py"
 COMMAND = ('--model-path "{{model_path}}" --host {{worker_ip}} '
            '--port {{port}} --served-model-name "{{model_name}}"')
@@ -89,7 +89,7 @@ def vendor_check():
 def recipe_hash():
     lock = vendor_check()
     digest = hashlib.sha256()
-    for name in sorted(["Dockerfile", ".dockerignore", "launch.py", "vendor-lock.json", *lock["files"]]):
+    for name in sorted(["Dockerfile", ".dockerignore", "launch.py", "checkpoint-1214.json", "vendor-lock.json", *lock["files"]]):
         digest.update(name.encode() + b"\0" + (ROOT / name).read_bytes() + b"\0")
     return digest.hexdigest()
 
@@ -192,7 +192,7 @@ def model_payload(name, worker, indexes, env):
     return {
         "name": name, "description": "4 x SM120 / RAM Engram / ModelScope",
         "meta": {"managed_by": MANAGER}, "source": "model_scope",
-        "model_scope_model_id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "model_scope_model_id": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
         "replicas": 1, "categories": ["llm"], "placement_strategy": "spread",
         "cpu_offloading": True, "distributed_inference_across_workers": False,
         "distributable": False, "worker_selector": {},
@@ -219,9 +219,9 @@ def yaml_text(data, level=0):
 def export_config(directory, backend, model):
     directory.mkdir(parents=True, exist_ok=True)
     for filename, data in (("backend.json", backend), ("model.json", {**model, "enable_model_route": True})):
-        (directory / filename).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (directory / "backend.yaml").write_text(yaml_text(backend), encoding="utf-8")
-    (directory / "model.env").write_text("".join(f"{k}={v}\n" for k, v in model["env"].items()), encoding="utf-8")
+        (directory / filename).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (directory / "backend.yaml").write_text(yaml_text(backend), encoding="utf-8", newline="\n")
+    (directory / "model.env").write_text("".join(f"{k}={v}\n" for k, v in model["env"].items()), encoding="utf-8", newline="\n")
 
 
 def parse_indexes(value):
@@ -382,6 +382,29 @@ def check_server_info(data, env):
     return expected
 
 
+def smoke_test(api, model):
+    """Force a fresh prefix for the second, >64-token prefill check."""
+    import secrets
+    marker = secrets.token_hex(8)
+    padding = f"{marker} " + "请忽略这句用于验证推理的背景文字。" * 16
+    results = []
+    for prefix in ("", padding + "\n"):
+        response = api.request("POST", "/v1/chat/completions", {
+            "model": model, "messages": [{"role": "user", "content": prefix + "19+23等于多少？仅输出数字。"}],
+            "max_tokens": 64, "temperature": 0, "stream": False,
+            "chat_template_kwargs": {"thinking": False},
+        }, timeout=300)
+        choices = response.get("choices") or []
+        answer = (choices[0].get("message", {}).get("content") or "").strip() if choices else ""
+        if answer != "42":
+            raise DeployError(("长输入" if prefix else "短问答") + "未返回预期答案 42，请检查模型和路由。")
+        count = (response.get("usage") or {}).get("prompt_tokens")
+        if prefix and (not isinstance(count, int) or count <= 64):
+            raise DeployError("第二条请求未确认输入超过 64 tokens，无法验证 SM120 预填充路径。")
+        results.append(count)
+    return {"answer": "42", "prompt_tokens": results}
+
+
 def verify_runtime(api, instance, model, worker, env, image, inference_key):
     if instance.get("worker_id") != worker["id"]:
         raise DeployError("实例运行在另一个 Worker，拒绝报告部署成功。")
@@ -424,20 +447,12 @@ def verify_runtime(api, instance, model, worker, env, image, inference_key):
             time.sleep(5)
     effective = check_server_info(backend.request("GET", "/server_info"), env)
     inference = API(api.url, inference_key)
-    response = inference.request("POST", "/v1/chat/completions", {
-        "model": model["name"], "messages": [{"role": "user", "content": "19+23等于多少？仅输出数字。"}],
-        "max_tokens": 64, "temperature": 0, "stream": False,
-        "chat_template_kwargs": {"thinking": False},
-    }, timeout=300)
-    choices = response.get("choices") or []
-    answer = (choices[0].get("message", {}).get("content") or "").strip() if choices else ""
-    if not re.search(r"(?<!\d)42(?!\d)", answer):
-        raise DeployError("推理请求未返回预期答案 42；请检查模型路由、推理权限和服务日志。")
+    smoke = smoke_test(inference, model["name"])
     return {"status": "smoke_passed", "model": model["name"], "instance": instance["name"],
             "worker": worker["name"], "container": container["Id"][:12],
-            "effective_args": effective, "env": env, "answer": answer,
+            "effective_args": effective, "env": env, **smoke,
             "validated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "validation_scope": "configuration + health + short generation; no long-context or throughput benchmark"}
+            "validation_scope": "configuration + health + short and >64-token prompts; no long-context or throughput benchmark"}
 
 
 def prompt_value(value, message):
@@ -521,7 +536,7 @@ def deploy(args):
     instance = wait_running(api, model["id"], args.timeout)
     report = verify_runtime(api, instance, desired_model, worker, env, args.image, inference_key)
     (output / "acceptance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    log(f'部署验收通过：{args.name}\nOpenAI API：{api.url}/v1\n报告：{output / "acceptance.json"}\n已核对参数并完成短问答；长上下文与吞吐量需按实际请求另测。')
+    log(f'部署验收通过：{args.name}\nOpenAI API：{api.url}/v1\n报告：{output / "acceptance.json"}\n已核对参数并验证短输入和超过 64 tokens 的输入；长上下文与吞吐量需按实际请求另测。')
 
 
 def main():

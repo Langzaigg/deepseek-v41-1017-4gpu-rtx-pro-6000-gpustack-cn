@@ -3,7 +3,21 @@ Deployment integration prepared 2026-10-23.
 Vendored adapter and SM120 attention patch:
 https://github.com/sybil-solutions/deepseek-v4.1-flash-4x-rtx-pro-6000
 Commit: ce69105cb5812638e5fdba7ffecfb23945e11948
-The seven byte-identical vendored files and their hashes are in vendor-lock.json.
+The six original adapter and license files are byte-identical at that commit.
+On 2026-12-18 only runtime/flash_mla_sm120.py was advanced to upstream PR #4,
+commit 1b1353f97b76d032bc1f00fb6759afd646d32ffe, Git blob 2f989530523d9c9a3041106c1b7c5cd85822f427.
+https://github.com/sybil-solutions/deepseek-v4.1-flash-4x-rtx-pro-6000/pull/4
+https://github.com/flashinfer-ai/flashinfer/issues/5095
+The change masks invalid primary and extra top-k lanes before page conversion.
+Per-file source hashes are recorded in vendor-lock.json. Original licenses retained.
+
+1214 snapshot: https://modelscope.cn/models/deepseek-ai/DeepSeek-V4.1-Flash-1214/files
+checkpoint-1214.json uses ModelScope file sizes and SHA256 values for 48 weight
+shards and five inference files, cross-checked with the official Hugging Face
+repository on 2026-12-18. The 48 complete payloads were not downloaded for this
+review. All shard headers were compared with the 1017 headers.
+https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main
+https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/main
 
 Base image:
 lmsysorg/sglang@sha256:c4ca651192e57e91989b5176c3665148131b9a171e53861dee87f5e57cef25b5

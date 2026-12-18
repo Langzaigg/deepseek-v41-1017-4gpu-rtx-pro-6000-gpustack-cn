@@ -1,11 +1,11 @@
 {
-  "name": "deepseek-v4.1-flash-1017-cn",
+  "name": "deepseek-v4.1-flash-1214",
   "description": "4 x SM120 / RAM Engram / ModelScope",
   "meta": {
     "managed_by": "deepseek-v41-1017-gpustack-cn"
   },
   "source": "model_scope",
-  "model_scope_model_id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "model_scope_model_id": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "replicas": 1,
   "categories": [
     "llm"
@@ -24,8 +24,8 @@
     ],
     "gpus_per_replica": 4
   },
-  "backend": "deepseek-v4.1-flash-1017-cn-custom",
-  "backend_version": "1.0.0-custom",
+  "backend": "deepseek-v4.1-flash-1214-custom",
+  "backend_version": "1.2.0-custom",
   "backend_parameters": [],
   "image_name": null,
   "run_command": null,

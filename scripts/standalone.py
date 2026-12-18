@@ -140,19 +140,11 @@ def wait_and_verify(args, spec, image_id):
                 next_log = time.monotonic() + 30
             time.sleep(5)
     effective = core.check_server_info(api.request("GET", "/server_info"), spec["env"])
-    response = api.request("POST", "/v1/chat/completions", {
-        "model": spec["model"], "messages": [{"role": "user", "content": "19+23等于多少？仅输出数字。"}],
-        "max_tokens": 64, "temperature": 0, "stream": False,
-        "chat_template_kwargs": {"thinking": False},
-    }, timeout=300)
-    choices = response.get("choices") or []
-    answer = (choices[0].get("message", {}).get("content") or "").strip() if choices else ""
-    if not re.search(r"(?<!\d)42(?!\d)", answer):
-        raise core.DeployError("短问答未返回预期答案 42，未通过验收。")
+    smoke = core.smoke_test(api, spec["model"])
     return {"status": "smoke_passed", "container": args.name, "base_url": api.url + "/v1",
-            "model": spec["model"], "effective_args": effective, "answer": answer,
+            "model": spec["model"], "effective_args": effective, **smoke,
             "validated_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "validation_scope": "configuration + health + short generation; no throughput/long-context benchmark"}
+            "validation_scope": "configuration + health + short and >64-token prompts; no throughput/long-context benchmark"}
 
 
 def deploy(args):
@@ -208,7 +200,7 @@ def deploy(args):
         raise core.DeployError("本地镜像源码标识不一致，请使用 --rebuild --recreate。")
     report = wait_and_verify(args, spec, image["Id"])
     (state / "acceptance.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    core.log(f'验收通过：{report["base_url"]}，模型 {spec["model"]}\n报告：{state / "acceptance.json"}\n本次仅验证参数、健康状态和短问答。')
+    core.log(f'验收通过：{report["base_url"]}，模型 {spec["model"]}\n报告：{state / "acceptance.json"}\n本次仅验证参数、健康状态、短输入和超过 64 tokens 的输入。')
 
 
 def main():
@@ -218,7 +210,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", required=True, type=Path, help="完整本地 checkpoint 目录")
     parser.add_argument("--gpus", default="0,1,2,3")
-    parser.add_argument("--name", default="dsv41-1017-docker")
+    parser.add_argument("--name", default="dsv41-1214-docker")
     parser.add_argument("--served-model-name", default=core.MODEL)
     parser.add_argument("--image", default=core.IMAGE)
     parser.add_argument("--profile")
